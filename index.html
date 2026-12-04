@@ -73,7 +73,7 @@
 
   /* ===== المحتوى ===== */
   .wrap{
-    flex:1; width:100%; max-width:680px;
+    flex:1; width:100%; max-width:700px;
     margin:0 auto; padding:28px 16px;
   }
   .card{
@@ -110,12 +110,12 @@
   /* ===== المرشحون ===== */
   .candidates{
     display:grid; 
-    grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));
-    gap:14px; margin:20px 0 24px;
+    grid-template-columns:repeat(auto-fit, minmax(120px, 1fr));
+    gap:12px; margin:20px 0 24px;
   }
   .cand{
     position:relative; cursor:pointer; text-align:center;
-    padding:20px 10px; border-radius:18px;
+    padding:18px 8px; border-radius:18px;
     border:2px solid var(--line);
     background:rgba(255,255,255,.03);
     transition:.2s; user-select:none;
@@ -130,22 +130,22 @@
 
   /* شكل الشخص */
   .avatar{
-    width:70px; height:70px;
+    width:65px; height:65px;
     margin:0 auto;
     border-radius:50%;
     display:grid; place-items:center;
     border:2px solid transparent;
     transition:.2s;
   }
-  .avatar svg{width:40px; height:40px; transition:.2s;}
+  .avatar svg{width:38px; height:38px; transition:.2s;}
 
-  .cand .cname{font-weight:700; margin-top:12px; font-size:15px;}
+  .cand .cname{font-weight:700; margin-top:10px; font-size:14px;}
 
   .cand .tick{
     position:absolute; top:9px; left:9px;
-    width:24px;height:24px;border-radius:50%;
+    width:22px;height:22px;border-radius:50%;
     display:none; place-items:center;
-    background:var(--green-l); color:#052e16; font-size:14px; font-weight:900;
+    background:var(--green-l); color:#052e16; font-size:12px; font-weight:900;
   }
   .cand.selected .tick{display:grid;}
 
@@ -176,10 +176,6 @@
     display:block; color:#fff; background:#ef4444; 
     box-shadow:0 4px 12px rgba(239, 68, 68, 0.4);
   }
-  .msg.ok{
-    display:block; color:#fff; background:#22c55e;
-    box-shadow:0 4px 12px rgba(34, 197, 94, 0.4);
-  }
 
   /* ===== شاشة التفاصيل ===== */
   .done{text-align:center; padding:14px 0;}
@@ -195,7 +191,7 @@
   }
   .summary-row {
     display: flex; justify-content: space-between; margin-bottom: 12px;
-    font-size: 16px; padding-bottom: 10px; border-bottom: 1px dashed var(--line);
+    font-size:16px; padding-bottom: 10px; border-bottom: 1px dashed var(--line);
   }
   .summary-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
   .summary-label { color: var(--muted); }
@@ -203,7 +199,7 @@
 
   .hidden{display:none !important;}
 
-  /* ===== النافذة المنبثقة (المشرف) ===== */
+  /* ===== النوافذ المنبثقة ===== */
   .modal{
     position:fixed; inset:0; z-index:100;
     background:rgba(3,7,14,.8);
@@ -256,9 +252,18 @@
     border-bottom:1px solid var(--line);
   }
   .voter:last-child{border-bottom:none;}
-  .voter .v-head { display: flex; justify-content: space-between; font-weight:700;}
-  .voter .v-details { display: flex; gap: 10px; font-size: 12px; color: #cbd5e1; }
+  .voter .v-head { display: flex; justify-content: space-between; align-items: center; font-weight:700;}
+  .v-head-left { display: flex; align-items: center; gap: 8px; }
+  .voter .v-details { display: flex; gap: 10px; font-size: 12px; color: #cbd5e1; flex-wrap: wrap;}
   .voter .v-tag { background: rgba(212, 175, 55, 0.15); color: var(--gold); padding: 2px 8px; border-radius: 6px;}
+
+  /* زر حذف الصوت الفردي */
+  .btn-delete-vote {
+    background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.4); 
+    color: #fca5a5; border-radius: 6px; padding: 3px 8px; cursor: pointer; 
+    font-size: 12px; transition: 0.2s; display: flex; align-items: center; gap: 4px;
+  }
+  .btn-delete-vote:hover { background: rgba(239,68,68,0.6); color: #fff; border-color: #ef4444; }
   
   .btn-danger{
     width:100%; margin-top:16px; padding:12px; cursor:pointer;
@@ -400,6 +405,18 @@
   </div>
 </div>
 
+<!-- ===== نافذة التأكيد المخصصة (لحل مشكلة حظر المتصفح) ===== -->
+<div id="confirmModal" class="modal hidden" style="z-index: 200;">
+  <div class="modal-box" style="max-width:400px; text-align:center;">
+    <h3 id="confirmTitle" style="margin-bottom:15px; color:var(--gold); font-size:20px;">تأكيد</h3>
+    <p id="confirmMessage" style="margin-bottom:25px; color:#e2e8f0; font-size:16px; line-height:1.6;"></p>
+    <div style="display:flex; gap:10px;">
+      <button id="confirmYes" type="button" class="vote-btn" style="background:#ef4444; padding:12px; font-size:16px;">نعم، متأكد</button>
+      <button id="confirmNo" type="button" class="btn-ghost" style="flex:1; padding:12px; font-size:16px;">إلغاء</button>
+    </div>
+  </div>
+</div>
+
 <script>
 /* =========================================================
    الإعدادات الأساسية
@@ -411,19 +428,18 @@ const CANDIDATES = [
   { id: "c1", name: "أ. متعب الكعبي",   color: "#4ade80", bg: "rgba(74,222,128,.22)" },
   { id: "c2", name: "أ. حذيفة المنصوري", color: "#38bdf8", bg: "rgba(56,189,248,.22)" },
   { id: "c3", name: "أ. نواف السلمي",   color: "#a78bfa", bg: "rgba(167,139,250,.22)" },
-  { id: "c4", name: "أ. ماهر",          color: "#fbbf24", bg: "rgba(251,191,36,.22)" }
+  { id: "c4", name: "أ. ماهر الجهني",   color: "#fbbf24", bg: "rgba(251,191,36,.22)" },
+  { id: "c5", name: "أ. سالم المالكي",  color: "#f87171", bg: "rgba(248,113,113,.22)" }
 ];
 
 /* =========================================================
-   الحالة العامة
+   الحالة العامة والدوال المساعدة
    ========================================================= */
 let voterName = "";
 let selectedPresident = null;
 let selectedVice = null;
+let confirmAction = null;
 
-/* =========================================================
-   دوال مساعدة
-   ========================================================= */
 const $ = id => document.getElementById(id);
 
 const norm = s => (s || "").trim().replace(/\s+/g, " ")
@@ -460,6 +476,14 @@ function showMsg(elementId, text, type) {
   m.className = "msg " + (type || "");
 }
 
+// دالة إظهار نافذة التأكيد المخصصة
+function showConfirm(title, message, callback) {
+  $("confirmTitle").textContent = title;
+  $("confirmMessage").textContent = message;
+  confirmAction = callback;
+  $("confirmModal").classList.remove("hidden");
+}
+
 /* =========================================================
    واجهة التصويت
    ========================================================= */
@@ -468,7 +492,6 @@ function renderCandidates(containerId, type) {
   box.innerHTML = "";
   
   CANDIDATES.forEach(c => {
-    // استبعاد الرئيس من قائمة النواب
     if (type === 'vice' && selectedPresident === c.id) return;
 
     const el = document.createElement("div");
@@ -492,7 +515,6 @@ function renderCandidates(containerId, type) {
   });
 }
 
-// 1. تأكيد اختيار الرئيس
 function confirmPresident() {
   const name = $("voterName").value.trim();
   
@@ -507,29 +529,23 @@ function confirmPresident() {
   }
 
   voterName = name;
-
-  // تغيير حالة زر الرئيس إلى "تم الاختيار"
   const btn = $("presidentBtn");
   btn.textContent = "تم الاختيار ✓";
   btn.classList.add("success");
   btn.disabled = true;
 
-  // قفل بطاقة الرئيس
   $("presidentCard").style.opacity = "0.7";
   $("voterName").disabled = true;
   $("presidentCandidates").classList.add("locked");
 
-  // إظهار قسم النائب ورسم المرشحين (باستثناء الرئيس)
   $("viceCard").classList.remove("hidden");
   renderCandidates("viceCandidates", "vice");
   
-  // التمرير لأسفل لرؤية قسم النائب
   setTimeout(() => {
     $("viceCard").scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, 100);
 }
 
-// 2. تأكيد اختيار النائب وإرسال البيانات
 async function confirmVice() {
   if (!selectedVice) {
     showMsg("viceMsg", "يرجى اختيار مرشح للنيابة أولاً", "error");
@@ -542,7 +558,6 @@ async function confirmVice() {
   showMsg("viceMsg", "", "");
 
   try {
-    // التحقق من تكرار الاسم
     const votes = await getVotes();
     const dup = Object.values(votes).some(v => norm(v.name) === norm(voterName));
     
@@ -555,7 +570,6 @@ async function confirmVice() {
     const presCand = CANDIDATES.find(c => c.id === selectedPresident);
     const viceCand = CANDIDATES.find(c => c.id === selectedVice);
 
-    // إرسال للداتابيز
     await pushVote({
       name: voterName,
       presidentId: presCand.id,
@@ -567,13 +581,11 @@ async function confirmVice() {
 
     try { localStorage.setItem("ps_voted_name", voterName); } catch(e) {}
 
-    // إخفاء النماذج وإظهار شاشة التفاصيل
     $("nameCard").classList.add("hidden");
     $("presidentCard").classList.add("hidden");
     $("viceCard").classList.add("hidden");
     $("doneView").classList.remove("hidden");
 
-    // تعبئة البيانات
     $("sumName").textContent = voterName;
     $("sumPresident").textContent = presCand.name;
     $("sumVice").textContent = viceCand.name;
@@ -636,14 +648,12 @@ async function loadDashboard() {
 
   const total = entries.length;
 
-  // الإحصائيات العامة
   $("statsBox").innerHTML = `
     <div class="stat" style="grid-column: 1 / -1;">
       <b>${total}</b><small>إجمالي عدد المصوتين</small>
     </div>
   `;
 
-  // أشرطة الرئاسة
   $("presBarsBox").innerHTML = CANDIDATES.map(c => {
     const pct = total ? Math.round((presCounts[c.id] / total) * 100) : 0;
     return `
@@ -653,7 +663,6 @@ async function loadDashboard() {
       </div>`;
   }).join("");
 
-  // أشرطة النيابة
   $("viceBarsBox").innerHTML = CANDIDATES.map(c => {
     const pct = total ? Math.round((viceCounts[c.id] / total) * 100) : 0;
     return `
@@ -663,14 +672,16 @@ async function loadDashboard() {
       </div>`;
   }).join("");
 
-  // سجل المصوتين
   if (!entries.length) {
     $("votersList").innerHTML = '<p class="empty">لا توجد أصوات حتى الآن</p>';
   } else {
     $("votersList").innerHTML = entries.map((v, i) => `
       <div class="voter">
         <div class="v-head">
-          <span>${i + 1}. ${escapeHtml(v.name)}</span>
+          <div class="v-head-left">
+            <span>${i + 1}. ${escapeHtml(v.name)}</span>
+            <button type="button" class="btn-delete-vote" data-id="${v.id}" data-name="${escapeHtml(v.name)}" title="حذف هذا الصوت">🗑️ حذف</button>
+          </div>
           <span style="font-size:11px; color:#64748b;">${fmtTime(v.time)}</span>
         </div>
         <div class="v-details">
@@ -682,6 +693,37 @@ async function loadDashboard() {
   }
 }
 
+// دالة حذف تصويت فردي (باستخدام النافذة المخصصة)
+function deleteSingleVote(id, name) {
+  showConfirm("تأكيد الحذف", `هل أنت متأكد من حذف تصويت (${name})؟`, async () => {
+    try {
+      const res = await fetch(`${DB_URL}/votes/${id}.json`, { method: 'DELETE' });
+      if (res.ok) {
+        // إعادة تحميل اللوحة بعد الحذف مباشرة
+        loadDashboard();
+      } else {
+        alert("❌ فشل الحذف. تأكد من صلاحيات قاعدة البيانات.");
+      }
+    } catch (e) {
+      alert("❌ حدث خطأ في الاتصال بقاعدة البيانات.");
+    }
+  });
+}
+
+// تفويض الأحداث لزر الحذف الفردي
+document.getElementById('votersList').addEventListener('click', function(e) {
+  let target = e.target;
+  // التأكد من أننا نضغط على عنصر وليس نص
+  if (target.nodeType === 3) target = target.parentNode; 
+  
+  const btn = target.closest('.btn-delete-vote');
+  if (btn) {
+    const id = btn.getAttribute('data-id');
+    const name = btn.getAttribute('data-name');
+    deleteSingleVote(id, name);
+  }
+});
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 }
@@ -692,52 +734,53 @@ function fmtTime(ts) {
   catch { return ""; }
 }
 
-// مسح الأصوات
-async function resetVotes() {
-  if (!window.confirm("هل أنت متأكد من مسح جميع التصويتات؟ لا يمكن التراجع.")) return;
-  
-  const btn = $("resetBtn");
-  const originalText = btn.textContent;
-  btn.textContent = "جارٍ المسح...";
-  btn.disabled = true;
+// مسح جميع الأصوات (باستخدام النافذة المخصصة)
+function resetVotes() {
+  showConfirm("تأكيد المسح", "هل أنت متأكد من مسح جميع التصويتات؟ لا يمكن التراجع.", async () => {
+    const btn = $("resetBtn");
+    const originalText = btn.textContent;
+    btn.textContent = "جارٍ المسح...";
+    btn.disabled = true;
 
-  try {
-    const resGet = await fetch(`${DB_URL}/votes.json`);
-    if (!resGet.ok) throw new Error("فشل جلب البيانات.");
-    const votes = await resGet.json() || {};
-    const keys = Object.keys(votes);
+    try {
+      const resGet = await fetch(`${DB_URL}/votes.json`);
+      if (!resGet.ok) throw new Error("فشل جلب البيانات.");
+      const votes = await resGet.json() || {};
+      const keys = Object.keys(votes);
 
-    if (keys.length === 0) {
-      alert("لا توجد أصوات مسجلة لمسحها.");
-      loadDashboard();
-      return;
+      if (keys.length === 0) {
+        alert("لا توجد أصوات مسجلة لمسحها.");
+        loadDashboard();
+        return;
+      }
+
+      let deletedCount = 0;
+      for (const key of keys) {
+        const resDel = await fetch(`${DB_URL}/votes/${key}.json`, { method: 'DELETE' });
+        if (resDel.ok) deletedCount++;
+      }
+
+      if (deletedCount === keys.length) {
+        try { localStorage.removeItem("ps_voted_name"); } catch(e) {}
+        alert("✅ تم مسح جميع الأصوات بنجاح.");
+        loadDashboard();
+      } else {
+        alert(`⚠️ تم مسح ${deletedCount} من أصل ${keys.length} أصوات.`);
+        loadDashboard();
+      }
+    } catch (e) {
+      alert("❌ حدث خطأ: " + e.message);
+    } finally {
+      btn.textContent = originalText;
+      btn.disabled = false;
     }
-
-    let deletedCount = 0;
-    for (const key of keys) {
-      const resDel = await fetch(`${DB_URL}/votes/${key}.json`, { method: 'DELETE' });
-      if (resDel.ok) deletedCount++;
-    }
-
-    if (deletedCount === keys.length) {
-      try { localStorage.removeItem("ps_voted_name"); } catch(e) {}
-      alert("✅ تم مسح جميع الأصوات بنجاح.");
-      loadDashboard();
-    } else {
-      alert(`⚠️ تم مسح ${deletedCount} من أصل ${keys.length} أصوات.`);
-      loadDashboard();
-    }
-  } catch (e) {
-    alert("❌ حدث خطأ: " + e.message);
-  } finally {
-    btn.textContent = originalText;
-    btn.disabled = false;
-  }
+  });
 }
 
 /* =========================================================
-   التشغيل
+   التشغيل وربط الأحداث
    ========================================================= */
+// التحقق من التصويت المسبق
 let savedName = null;
 try { savedName = localStorage.getItem("ps_voted_name"); } catch(e) {}
 
@@ -747,7 +790,6 @@ if (savedName) {
   $("viceCard").classList.add("hidden");
   $("doneView").classList.remove("hidden");
   
-  // إخفاء صندوق التفاصيل وإظهار رسالة منع التكرار
   document.querySelector('.summary-box').innerHTML = `
     <div style="text-align:center; padding:20px;">
       <h3 style="color:#fca5a5; margin-bottom:10px;">عذراً، لقد قمت بالتصويت مسبقاً</h3>
@@ -762,10 +804,11 @@ if (savedName) {
   renderCandidates("presidentCandidates", "president");
 }
 
-// ربط الأزرار
+// ربط أزرار التصويت
 $("presidentBtn").addEventListener("click", confirmPresident);
 $("viceBtn").addEventListener("click", confirmVice);
 
+// ربط أزرار المشرف
 $("adminBtn").addEventListener("click", openAdmin);
 $("closeModal").addEventListener("click", closeAdmin);
 $("adminModal").addEventListener("click", e => { if (e.target === $("adminModal")) closeAdmin(); });
@@ -782,6 +825,25 @@ $("logoutBtn").addEventListener("click", () => {
   $("loginView").classList.remove("hidden");
   $("loginMsg").textContent = "";
   closeAdmin();
+});
+
+// ربط أزرار نافذة التأكيد المخصصة
+$("confirmYes").addEventListener("click", () => {
+  $("confirmModal").classList.add("hidden");
+  if (confirmAction) confirmAction();
+  confirmAction = null;
+});
+
+$("confirmNo").addEventListener("click", () => {
+  $("confirmModal").classList.add("hidden");
+  confirmAction = null;
+});
+
+$("confirmModal").addEventListener("click", (e) => {
+  if (e.target === $("confirmModal")) {
+    $("confirmModal").classList.add("hidden");
+    confirmAction = null;
+  }
 });
 </script>
 </body>
