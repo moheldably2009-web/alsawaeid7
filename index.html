@@ -314,14 +314,14 @@
 <main class="wrap">
 
   <!-- 1. إدخال الاسم -->
-  <section class="card" id="nameCard">
+  <section class="card hidden" id="nameCard">
     <h2 class="section-title">📝 بيانات المصوت</h2>
     <label class="label" for="voterName">الاسم الثلاثي</label>
     <input id="voterName" type="text" placeholder="اكتب اسمك هنا..." autocomplete="off" maxlength="60">
   </section>
 
   <!-- 2. التصويت للرئيس -->
-  <section class="card" id="presidentCard">
+  <section class="card hidden" id="presidentCard">
     <h2 class="section-title">👑 اختر رئيس البرلمان</h2>
     <div id="presidentCandidates" class="candidates"></div>
     <button id="presidentBtn" type="button" class="vote-btn">اختر</button>
@@ -343,7 +343,7 @@
       <h2>تم تسجيل صوتك بنجاح</h2>
       <p style="color:var(--muted); margin-bottom:20px;">نشكرك على مشاركتك في انتخابات برلمان الصواعد</p>
       
-      <div class="summary-box">
+      <div class="summary-box" id="summaryBox">
         <div class="summary-row">
           <span class="summary-label">اسم المصوت:</span>
           <span id="sumName" class="summary-value" style="color:#fff;">-</span>
@@ -357,6 +357,16 @@
           <span id="sumVice" class="summary-value">-</span>
         </div>
       </div>
+
+      <button id="refreshStatusBtn" type="button" class="btn-ghost hidden" style="margin-top: 20px; padding: 10px 20px; font-size: 14px;">🔄 تحديث الحالة</button>
+    </div>
+  </section>
+
+  <!-- 5. شاشة التحميل -->
+  <section class="card" id="loadingCard">
+    <div style="text-align:center; padding:40px;">
+      <h2 style="color:var(--gold); margin-bottom:10px;">⏳ جارٍ التحقق من حالة التصويت...</h2>
+      <p style="color:var(--muted);">يرجى الانتظار لحظات</p>
     </div>
   </section>
 
@@ -405,7 +415,7 @@
   </div>
 </div>
 
-<!-- ===== نافذة التأكيد المخصصة (لحل مشكلة حظر المتصفح) ===== -->
+<!-- ===== نافذة التأكيد المخصصة ===== -->
 <div id="confirmModal" class="modal hidden" style="z-index: 200;">
   <div class="modal-box" style="max-width:400px; text-align:center;">
     <h3 id="confirmTitle" style="margin-bottom:15px; color:var(--gold); font-size:20px;">تأكيد</h3>
@@ -476,7 +486,6 @@ function showMsg(elementId, text, type) {
   m.className = "msg " + (type || "");
 }
 
-// دالة إظهار نافذة التأكيد المخصصة
 function showConfirm(title, message, callback) {
   $("confirmTitle").textContent = title;
   $("confirmMessage").textContent = message;
@@ -693,13 +702,11 @@ async function loadDashboard() {
   }
 }
 
-// دالة حذف تصويت فردي (باستخدام النافذة المخصصة)
 function deleteSingleVote(id, name) {
   showConfirm("تأكيد الحذف", `هل أنت متأكد من حذف تصويت (${name})؟`, async () => {
     try {
       const res = await fetch(`${DB_URL}/votes/${id}.json`, { method: 'DELETE' });
       if (res.ok) {
-        // إعادة تحميل اللوحة بعد الحذف مباشرة
         loadDashboard();
       } else {
         alert("❌ فشل الحذف. تأكد من صلاحيات قاعدة البيانات.");
@@ -710,10 +717,8 @@ function deleteSingleVote(id, name) {
   });
 }
 
-// تفويض الأحداث لزر الحذف الفردي
 document.getElementById('votersList').addEventListener('click', function(e) {
   let target = e.target;
-  // التأكد من أننا نضغط على عنصر وليس نص
   if (target.nodeType === 3) target = target.parentNode; 
   
   const btn = target.closest('.btn-delete-vote');
@@ -734,7 +739,6 @@ function fmtTime(ts) {
   catch { return ""; }
 }
 
-// مسح جميع الأصوات (باستخدام النافذة المخصصة)
 function resetVotes() {
   showConfirm("تأكيد المسح", "هل أنت متأكد من مسح جميع التصويتات؟ لا يمكن التراجع.", async () => {
     const btn = $("resetBtn");
@@ -778,31 +782,89 @@ function resetVotes() {
 }
 
 /* =========================================================
-   التشغيل وربط الأحداث
+   التشغيل والتحقق الذكي من حالة التصويت
    ========================================================= */
-// التحقق من التصويت المسبق
-let savedName = null;
-try { savedName = localStorage.getItem("ps_voted_name"); } catch(e) {}
+async function initApp() {
+  let savedName = null;
+  try { savedName = localStorage.getItem("ps_voted_name"); } catch(e) {}
 
-if (savedName) {
+  if (savedName) {
+    // إذا كان المتصفح يتذكر الاسم، نتحقق من قاعدة البيانات
+    try {
+      const votes = await getVotes();
+      // هل الاسم لا يزال موجوداً في قاعدة البيانات؟
+      const stillVoted = Object.values(votes).some(v => norm(v.name) === norm(savedName));
+      
+      if (stillVoted) {
+        // تصويته ما زال موجوداً -> يمنع من التصويت
+        showLockedScreen(savedName);
+      } else {
+        // تصويته تم حذفه -> نمسح الذاكرة ونسمح له بالتصويت
+        localStorage.removeItem("ps_voted_name");
+        showVotingScreen();
+      }
+    } catch (e) {
+      // في حال فشل الاتصال، نتركه مقفلاً احتياطاً
+      showLockedScreen(savedName, true);
+    }
+  } else {
+    // لا يوجد سجل سابق -> يسمح له بالتصويت
+    showVotingScreen();
+  }
+}
+
+function showVotingScreen() {
+  $("loadingCard").classList.add("hidden");
+  $("doneView").classList.add("hidden");
+  
+  $("nameCard").classList.remove("hidden");
+  $("presidentCard").classList.remove("hidden");
+  $("viceCard").classList.add("hidden");
+  
+  renderCandidates("presidentCandidates", "president");
+}
+
+function showLockedScreen(name, isError = false) {
+  $("loadingCard").classList.add("hidden");
   $("nameCard").classList.add("hidden");
   $("presidentCard").classList.add("hidden");
   $("viceCard").classList.add("hidden");
   $("doneView").classList.remove("hidden");
   
-  document.querySelector('.summary-box').innerHTML = `
-    <div style="text-align:center; padding:20px;">
-      <h3 style="color:#fca5a5; margin-bottom:10px;">عذراً، لقد قمت بالتصويت مسبقاً</h3>
-      <p>هذا الجهاز مسجل باسم: <b>${savedName}</b></p>
-      <p style="font-size:13px; color:var(--muted); margin-top:10px;">يُسمح بصوت واحد فقط لكل جهاز.</p>
-    </div>
-  `;
-  document.querySelector('.done h2').textContent = "تم التصويت مسبقاً";
-  document.querySelector('.done .big').textContent = "🛑";
-  document.querySelector('.done p').classList.add('hidden');
-} else {
-  renderCandidates("presidentCandidates", "president");
+  const summaryBox = $("summaryBox");
+  const refreshBtn = $("refreshStatusBtn");
+  
+  refreshBtn.classList.remove("hidden");
+  refreshBtn.onclick = () => {
+    location.reload(); // إعادة تحميل الصفحة للتحقق من الحذف
+  };
+
+  if (isError) {
+    summaryBox.innerHTML = `
+      <div style="text-align:center; padding:20px;">
+        <h3 style="color:#fca5a5; margin-bottom:10px;">⚠️ تعذر التحقق من حالة التصويت</h3>
+        <p>لا يوجد اتصال بالإنترنت.</p>
+        <p style="font-size:13px; color:var(--muted); margin-top:10px;">إذا قام المشرف بحذف تصويتك، اضغط على "تحديث الحالة".</p>
+      </div>
+    `;
+    document.querySelector('.done h2').textContent = "خطأ في الاتصال";
+    document.querySelector('.done .big').textContent = "📡";
+  } else {
+    summaryBox.innerHTML = `
+      <div style="text-align:center; padding:20px;">
+        <h3 style="color:#fca5a5; margin-bottom:10px;">عذراً، لقد قمت بالتصويت مسبقاً</h3>
+        <p>هذا الجهاز مسجل باسم: <b>${name}</b></p>
+        <p style="font-size:13px; color:var(--muted); margin-top:10px;">يُسمح بصوت واحد فقط لكل جهاز.</p>
+      </div>
+    `;
+    document.querySelector('.done h2').textContent = "تم التصويت مسبقاً";
+    document.querySelector('.done .big').textContent = "🛑";
+    document.querySelector('.done p').classList.add('hidden');
+  }
 }
+
+// تشغيل التطبيق
+initApp();
 
 // ربط أزرار التصويت
 $("presidentBtn").addEventListener("click", confirmPresident);
